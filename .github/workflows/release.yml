@@ -1,0 +1,46 @@
+name: Compilar e publicar
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-15
+    env:
+      VERSION: 2.0.${{ github.run_number }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Escolher o Xcode mais novo
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          echo "Usando $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          swift --version
+
+      - name: Compilar a Ilha e montar o DMG
+        run: |
+          chmod +x build.sh
+          ./build.sh dmg
+          ditto -c -k --keepParent build/Ilha.app Ilha.zip
+
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="$(git log -1 --pretty=%B)"
+          gh release create "v$VERSION" Ilha.dmg Ilha.zip \
+            --title "Ilha $VERSION" \
+            --notes "$NOTES"

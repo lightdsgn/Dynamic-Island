@@ -1,0 +1,26 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Ilha: compilar e abrir",
+      "type": "shell",
+      "command": "./build.sh run",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$swiftc",
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Ilha: criar DMG",
+      "type": "shell",
+      "command": "./build.sh dmg",
+      "problemMatcher": "$swiftc",
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Ilha: fechar o app",
+      "type": "shell",
+      "command": "pkill -x Ilha || true",
+      "problemMatcher": []
+    }
+  ]
+}

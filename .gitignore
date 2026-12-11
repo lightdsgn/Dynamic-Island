@@ -1,0 +1,7 @@
+build/
+*.dmg
+Ilha.zip
+.DS_Store
+xcuserdata/
+.swiftpm/
+.build/
