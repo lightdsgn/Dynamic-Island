@@ -21,6 +21,8 @@ final class FocusTimerService: ObservableObject {
     @Published private(set) var isPaused = false
     @Published private(set) var phase: Phase = .focus
     @Published private(set) var completedToday = 0
+    /// Quando o último timer terminou (para a animação de "concluído").
+    @Published private(set) var lastFinishedAt: Date?
 
     var onFinish: ((Phase) -> Void)?
 
@@ -35,6 +37,7 @@ final class FocusTimerService: ObservableObject {
     }
 
     func start(minutes: Int, phase: Phase) {
+        lastFinishedAt = nil
         self.phase = phase
         total = Double(max(1, minutes) * 60)
         remaining = total
@@ -88,6 +91,7 @@ final class FocusTimerService: ObservableObject {
     private func finish() {
         let finished = phase
         reset()
+        lastFinishedAt = Date()
         if finished == .focus {
             loadCount()
             completedToday += 1
