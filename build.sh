@@ -50,6 +50,41 @@ sed -e "s/\$(EXECUTABLE_NAME)/$NAME/" \
     Ilha/Resources/Info.plist > "$APP/Contents/Info.plist"
 printf "APPL????" > "$APP/Contents/PkgInfo"
 
+# "Tocando agora" de qualquer player (YouTube Music, navegador…) via mediaremote-adapter.
+ADAPTER="Vendor/mediaremote-adapter"
+if [ -d "$ADAPTER" ]; then
+    echo "🎵 Compilando o leitor de \"Tocando agora\"…"
+    FW="$APP/Contents/Resources/MediaRemoteAdapter.framework"
+    mkdir -p "$FW/Versions/A/Resources"
+    ADAPTER_SOURCES=()
+    for f in adapter/env adapter/get adapter/globals adapter/keys adapter/now_playing adapter/repeat \
+             adapter/seek adapter/send adapter/shuffle adapter/speed adapter/stream adapter/commands \
+             adapter/test private/MediaRemote utility/Debounce utility/helpers; do
+        ADAPTER_SOURCES+=("$ADAPTER/src/$f.m")
+    done
+    xcrun clang -dynamiclib -fobjc-arc -fvisibility=default -O2 \
+        -isysroot "$SDK" -arch "$ARCH" -mmacosx-version-min="$MIN_MACOS" \
+        -I"$ADAPTER/include" -I"$ADAPTER/src" \
+        -framework Foundation -framework AppKit -framework UniformTypeIdentifiers \
+        -install_name "@rpath/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter" \
+        -o "$FW/Versions/A/MediaRemoteAdapter" "${ADAPTER_SOURCES[@]}"
+    cat > "$FW/Versions/A/Resources/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>MediaRemoteAdapter</string>
+<key>CFBundleIdentifier</key><string>com.vandenbe.MediaRemoteAdapter</string>
+<key>CFBundlePackageType</key><string>FMWK</string>
+<key>CFBundleName</key><string>MediaRemoteAdapter</string>
+</dict></plist>
+PLIST
+    ln -sfn A "$FW/Versions/Current"
+    ln -sfn Versions/Current/MediaRemoteAdapter "$FW/MediaRemoteAdapter"
+    ln -sfn Versions/Current/Resources "$FW/Resources"
+    codesign --force --sign - "$FW" >/dev/null 2>&1
+    cp "$ADAPTER/bin/mediaremote-adapter.pl" "$APP/Contents/Resources/"
+fi
+
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1
 echo "✅ App pronto: $APP"
 

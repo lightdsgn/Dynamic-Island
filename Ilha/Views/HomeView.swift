@@ -8,9 +8,11 @@ struct HomeView: View {
             NowPlayingView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            UpNextColumn(showEvents: calendarEnabled)
-                .frame(width: 128)
-                .frame(maxHeight: .infinity, alignment: .top)
+            if calendarEnabled {
+                CalendarWidget()
+                    .frame(width: 140)
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
         }
     }
 }
@@ -26,10 +28,15 @@ struct NowPlayingView: View {
             VStack(spacing: 0) {
                 HStack(spacing: 12) {
                     Artwork(image: music.artwork, size: 56, radius: 12)
-                        .onTapGesture { music.openPlayer(track.source) }
-                        .help("Abrir \(track.source.displayName)")
+                        .onTapGesture { music.openCurrentPlayer() }
+                        .help("Abrir \(track.appName)")
 
                     VStack(alignment: .leading, spacing: 2) {
+                        Text(track.appName.uppercased())
+                            .font(Theme.Typo.micro)
+                            .tracking(0.5)
+                            .foregroundStyle(Theme.tertiary)
+                            .lineLimit(1)
                         Text(track.title)
                             .font(Theme.Typo.title)
                             .lineLimit(1)
@@ -69,12 +76,12 @@ struct NowPlayingView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Nada tocando")
                         .font(Theme.Typo.title)
-                    Text("Abra um player e a música aparece aqui.")
+                    Text("Toque algo em qualquer player ou site.")
                         .font(Theme.Typo.body)
                         .foregroundStyle(Theme.secondary)
                     HStack(spacing: 8) {
-                        GlassPill(title: "Spotify", icon: "play.fill") { music.openPlayer(.spotify) }
-                        GlassPill(title: "Música", icon: "play.fill") { music.openPlayer(.appleMusic) }
+                        GlassPill(title: "YouTube Music", icon: "play.fill") { music.openYouTubeMusic() }
+                        GlassPill(title: "Spotify", icon: "play.fill") { music.openSpotify() }
                     }
                     .padding(.top, 8)
                 }
@@ -164,44 +171,115 @@ struct PlaybackProgress: View {
     }
 }
 
-// MARK: - Hora, agenda e clima
+// MARK: - Calendário (estilo widget da Apple)
 
-struct UpNextColumn: View {
-    let showEvents: Bool
+struct CalendarWidget: View {
     @EnvironmentObject private var calendar: CalendarService
 
+    private let cal = Calendar.current
+    private let red = Color(red: 1, green: 0.27, blue: 0.23)
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(context.date.formatted(.dateTime.weekday(.wide).locale(ptBR)).capitalized)
-                        .font(Theme.Typo.caption)
-                        .foregroundStyle(Color(red: 1, green: 0.38, blue: 0.35))
-                    Text(context.date.formatted(.dateTime.hour().minute().locale(ptBR)))
-                        .font(Theme.Typo.display)
-                        .monospacedDigit()
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let today = context.date
+            VStack(alignment: .leading, spacing: 6) {
+                Text(today.formatted(.dateTime.month(.wide).locale(ptBR)).uppercased())
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(0.6)
+                    .foregroundStyle(red)
+
+                monthGrid(for: today)
+
+                Spacer(minLength: 0)
+
+                nextEvent
+            }
+        }
+    }
+
+    private func monthGrid(for today: Date) -> some View {
+        let days = cells(for: today)
+        let todayNumber = cal.component(.day, from: today)
+        let rows = days.count / 7
+
+        return Grid(horizontalSpacing: 0, verticalSpacing: 1) {
+            GridRow {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(weekdaySymbols[index])
+                        .font(.system(size: 8.5, weight: .semibold))
+                        .foregroundStyle(Theme.tertiary)
+                        .frame(width: 20, height: 12)
                 }
             }
-
-            Spacer(minLength: 10)
-
-            if showEvents {
-                switch calendar.access {
-                case .granted:
-                    if let next = calendar.events.first {
-                        EventRow(event: next)
-                    } else {
-                        Text("Nada na agenda")
-                            .font(Theme.Typo.caption)
-                            .foregroundStyle(Theme.tertiary)
+            ForEach(0..<rows, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<7, id: \.self) { column in
+                        dayCell(days[row * 7 + column], today: todayNumber)
                     }
-                case .denied:
-                    GlassPill(title: "Permitir agenda", icon: "lock.open.fill") { calendar.openPrivacySettings() }
-                case .unknown:
-                    GlassPill(title: "Conectar agenda", icon: "calendar") { calendar.requestAccess() }
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func dayCell(_ day: Int?, today: Int) -> some View {
+        if let day {
+            let isToday = day == today
+            ZStack {
+                if isToday {
+                    Circle().fill(red).frame(width: 16, height: 16)
+                }
+                Text("\(day)")
+                    .font(.system(size: 9.5, weight: isToday ? .bold : .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(isToday ? Color.white : (day < today ? Theme.tertiary : Theme.primary.opacity(0.9)))
+            }
+            .frame(width: 20, height: 15)
+            .overlay(alignment: .bottom) {
+                if !isToday && calendar.eventDays.contains(day) {
+                    Circle().fill(Theme.secondary).frame(width: 2.5, height: 2.5).offset(y: 1)
+                }
+            }
+        } else {
+            Color.clear.frame(width: 20, height: 15)
+        }
+    }
+
+    @ViewBuilder
+    private var nextEvent: some View {
+        switch calendar.access {
+        case .granted:
+            if let next = calendar.events.first {
+                EventRow(event: next)
+            } else {
+                Text("Nada na agenda")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.tertiary)
+            }
+        case .denied:
+            GlassPill(title: "Permitir agenda", icon: "lock.open.fill") { calendar.openPrivacySettings() }
+        case .unknown:
+            GlassPill(title: "Conectar agenda", icon: "calendar") { calendar.requestAccess() }
+        }
+    }
+
+    /// Letras dos dias da semana começando pelo primeiro dia configurado no Mac.
+    private var weekdaySymbols: [String] {
+        var formatter = Calendar(identifier: .gregorian)
+        formatter.locale = ptBR
+        let symbols = formatter.veryShortStandaloneWeekdaySymbols
+        let start = cal.firstWeekday - 1
+        return Array(symbols[start...] + symbols[..<start])
+    }
+
+    /// Dias do mês distribuídos numa grade de 7 colunas (nil = vazio).
+    private func cells(for date: Date) -> [Int?] {
+        guard let first = cal.date(from: cal.dateComponents([.year, .month], from: date)),
+              let range = cal.range(of: .day, in: .month, for: first) else { return [] }
+        let offset = (cal.component(.weekday, from: first) - cal.firstWeekday + 7) % 7
+        var result: [Int?] = Array(repeating: nil, count: offset) + range.map { Optional($0) }
+        while result.count % 7 != 0 { result.append(nil) }
+        return result
     }
 }
 

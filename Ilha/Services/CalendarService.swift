@@ -22,6 +22,8 @@ final class CalendarService: ObservableObject {
 
     @Published private(set) var events: [CalendarEvent] = []
     @Published private(set) var access: Access = .unknown
+    /// Dias do mês atual que têm algum evento (para os pontinhos do mini calendário).
+    @Published private(set) var eventDays: Set<Int> = []
 
     private let store = EKEventStore()
     private var observer: NSObjectProtocol?
@@ -72,6 +74,21 @@ final class CalendarService: ObservableObject {
         let startOfDay = calendar.startOfDay(for: now)
         let end = calendar.date(byAdding: .day, value: 2, to: startOfDay) ?? now.addingTimeInterval(172_800)
         let predicate = store.predicateForEvents(withStart: startOfDay, end: end, calendars: nil)
+
+        if let monthInterval = calendar.dateInterval(of: .month, for: now) {
+            let monthPredicate = store.predicateForEvents(withStart: monthInterval.start, end: monthInterval.end, calendars: nil)
+            var days = Set<Int>()
+            for event in store.events(matching: monthPredicate) {
+                var day = max(event.startDate, monthInterval.start)
+                let last = min(event.endDate.addingTimeInterval(-1), monthInterval.end.addingTimeInterval(-1))
+                while day <= last {
+                    days.insert(calendar.component(.day, from: day))
+                    guard let next = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) else { break }
+                    day = next
+                }
+            }
+            eventDays = days
+        }
 
         events = store.events(matching: predicate)
             .filter { $0.endDate > now }
