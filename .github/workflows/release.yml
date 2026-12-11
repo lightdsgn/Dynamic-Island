@@ -36,6 +36,11 @@ jobs:
           ./build.sh dmg
           ditto -c -k --keepParent build/Ilha.app Ilha.zip
 
+      - name: Conferir o leitor de "Tocando agora"
+        run: |
+          RES=build/Ilha.app/Contents/Resources
+          /usr/bin/perl "$RES/mediaremote-adapter.pl" "$RES/MediaRemoteAdapter.framework" get && echo "leitor ok" || echo "aviso: leitor não respondeu no CI"
+
       - name: Publicar a versão
         env:
           GH_TOKEN: ${{ github.token }}

@@ -201,26 +201,68 @@ final class MusicService: ObservableObject {
         try? process.run()
     }
 
+    /// IDs dos comandos que o player atual aceita (vem junto com o "Tocando agora").
+    private var supportedCommands: Set<Int> {
+        guard let list = state["supportedCommands"] as? [[String: Any]] else { return [] }
+        var result = Set<Int>()
+        for item in list {
+            guard let id = (item["id"] as? NSNumber)?.intValue else { continue }
+            if (item["enabled"] as? Bool) ?? true { result.insert(id) }
+        }
+        return result
+    }
+
+    /// Manda o primeiro comando da lista que o player aceita; se ele não informar nada, força o primeiro.
+    private func sendSystemCommand(preferring ids: [Int]) {
+        let supported = supportedCommands
+        if let id = ids.first(where: { supported.contains($0) }) {
+            sendToAdapter(["send", String(id)])
+        } else if let first = ids.first {
+            sendToAdapter(["send", String(first), "--force"])
+        }
+    }
+
     // MARK: - Controles
+    // IDs do MediaRemote: 0 tocar, 1 pausar, 2 alternar, 4 próxima, 5 anterior.
 
     func playPause() {
-        if track?.viaSystem == true { sendToAdapter(["send", "2"]) } else { appleScript("playpause") }
+        guard var current = track else { return }
+        if current.viaSystem {
+            sendSystemCommand(preferring: current.isPlaying ? [1, 2] : [0, 2])
+        } else {
+            appleScript("playpause")
+        }
+        // Resposta imediata na tela; o estado real chega logo em seguida.
+        current.isPlaying.toggle()
+        current.position = currentPosition(of: current)
+        current.fetchedAt = Date()
+        track = current
     }
 
     func next() {
-        if track?.viaSystem == true { sendToAdapter(["send", "4"]) } else { appleScript("next track") }
+        if track?.viaSystem == true { sendSystemCommand(preferring: [4]) } else { appleScript("next track") }
     }
 
     func previous() {
-        if track?.viaSystem == true { sendToAdapter(["send", "5"]) } else { appleScript("previous track") }
+        if track?.viaSystem == true { sendSystemCommand(preferring: [5]) } else { appleScript("previous track") }
     }
 
     func seek(to seconds: Double) {
-        if track?.viaSystem == true {
+        guard var current = track else { return }
+        if current.viaSystem {
             sendToAdapter(["seek", String(Int(max(0, seconds) * 1_000_000))])
         } else {
             appleScript("set player position to \(String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), seconds))")
         }
+        current.position = seconds
+        current.fetchedAt = Date()
+        track = current
+    }
+
+    private func currentPosition(of info: NowPlaying) -> Double {
+        guard info.isPlaying else { return info.position }
+        let elapsed = Date().timeIntervalSince(info.fetchedAt)
+        return info.duration > 0 ? min(info.duration, info.position + elapsed) : info.position + elapsed
     }
 
     /// Abre o app (ou a aba) que está tocando.
