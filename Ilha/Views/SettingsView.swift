@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject private var calendar: CalendarService
 
     @AppStorage(Prefs.openOnHover) private var openOnHover = true
+    @AppStorage(Prefs.allScreens) private var allScreens = true
     @AppStorage(Prefs.showMascot) private var showMascot = true
     @AppStorage(Prefs.mascotInClosed) private var mascotInClosed = true
 
@@ -39,6 +40,10 @@ struct SettingsView: View {
         Form {
             Section("Geral") {
                 Toggle("Abrir a ilha ao passar o mouse", isOn: $openOnHover)
+                Toggle("Mostrar em todos os monitores", isOn: $allScreens)
+                    .onChange(of: allScreens) { _, _ in
+                        NotificationCenter.default.post(name: Prefs.rebuildNotification, object: nil)
+                    }
                 Toggle("Abrir ao iniciar o Mac", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
                         do {

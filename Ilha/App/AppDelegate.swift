@@ -5,7 +5,7 @@ import Combine
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let env = AppEnvironment()
-    private var notchController: NotchWindowController?
+    private var notchControllers: [NotchWindowController] = []
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var updateItem: NSMenuItem?
@@ -17,9 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         env.openSettings = { [weak self] in self?.showSettings() }
         env.start()
 
-        let controller = NotchWindowController(env: env)
-        controller.show()
-        notchController = controller
+        rebuildNotches()
 
         setupStatusItem()
 
@@ -29,10 +27,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSApplication.didChangeScreenParametersNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(screensChanged),
+            name: Prefs.rebuildNotification,
+            object: nil
+        )
     }
 
     @objc private func screensChanged() {
-        notchController?.reposition()
+        // Monitor conectado/desconectado ou resolução alterada: refaz uma ilha por tela.
+        rebuildNotches()
+    }
+
+    private func rebuildNotches() {
+        notchControllers.forEach { $0.destroy() }
+        let screens = Prefs.bool(Prefs.allScreens)
+            ? NSScreen.screens
+            : [NSScreen.notchScreen].compactMap { $0 }
+        notchControllers = screens.map { screen in
+            let controller = NotchWindowController(env: env, screen: screen)
+            controller.show()
+            return controller
+        }
     }
 
     // MARK: - Menu bar
@@ -99,11 +116,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openIsland() {
-        env.notch.open(tab: .home, hold: true)
+        env.activeNotch?.open(tab: .home, hold: true)
     }
 
     @objc private func openShelf() {
-        env.notch.open(tab: .shelf, hold: true)
+        env.activeNotch?.open(tab: .shelf, hold: true)
     }
 
     @objc private func installUpdate() {
@@ -114,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             await env.updater.check()
             if env.updater.available == nil {
-                env.notch.presentHUD(.message(icon: "checkmark.circle.fill", text: "Você já tem a mais nova", tint: .green), duration: 2.5)
+                env.presentHUD(.message(icon: "checkmark.circle.fill", text: "Você já tem a mais nova", tint: .green), duration: 2.5)
             }
         }
     }
@@ -130,7 +147,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Ajustes
 
     func showSettings() {
-        env.notch.close(force: true)
+        env.closeAll()
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: SettingsView().injectEnvironment(env))
             let window = NSWindow(contentViewController: hosting)

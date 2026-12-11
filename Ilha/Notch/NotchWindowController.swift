@@ -6,6 +6,8 @@ import Combine
 @MainActor
 final class NotchWindowController {
     private let env: AppEnvironment
+    private let vm: NotchViewModel
+    private let screen: NSScreen
     private let panel: NotchPanel
     private var monitors: [Any] = []
     private var observers: [NSObjectProtocol] = []
@@ -19,11 +21,13 @@ final class NotchWindowController {
 
     static let windowSize = CGSize(width: 800, height: 330)
 
-    init(env: AppEnvironment) {
+    init(env: AppEnvironment, screen: NSScreen) {
         self.env = env
+        self.screen = screen
+        self.vm = env.makeNotch()
         panel = NotchPanel(contentRect: CGRect(origin: .zero, size: Self.windowSize))
 
-        let hosting = FirstMouseHostingView(rootView: NotchRootView().injectEnvironment(env))
+        let hosting = FirstMouseHostingView(rootView: NotchRootView().injectEnvironment(env, notch: vm))
         hosting.sizingOptions = []
         hosting.frame = CGRect(origin: .zero, size: Self.windowSize)
         hosting.autoresizingMask = [.width, .height]
@@ -45,7 +49,7 @@ final class NotchWindowController {
         })
 
         // Quando o estado muda por código (menu, atalho), atualiza se a janela recebe cliques.
-        env.notch.$state
+        vm.$state
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateMouseIgnoring()
@@ -57,11 +61,26 @@ final class NotchWindowController {
         panel.orderFrontRegardless()
     }
 
+    /// Desmonta tudo (monitor desconectado ou telas reorganizadas).
+    func destroy() {
+        monitors.forEach { NSEvent.removeMonitor($0) }
+        monitors.removeAll()
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers.removeAll()
+        cancellables.removeAll()
+        cancelOpen()
+        cancelClose()
+        panel.orderOut(nil)
+        panel.close()
+        env.removeNotch(vm)
+    }
+
     func reposition() {
-        guard let screen = NSScreen.notchScreen else { return }
         let notch = screen.notchRect
         notchRect = notch
-        env.notch.notchSize = notch.size
+        vm.notchSize = notch.size
+        vm.screenFrame = screen.frame
+        vm.hasPhysicalNotch = screen.hasNotch
 
         let size = Self.windowSize
         let origin = CGPoint(x: notch.midX - size.width / 2, y: screen.frame.maxY - size.height)
@@ -72,7 +91,7 @@ final class NotchWindowController {
 
     /// Retângulo atual do formato preto, em coordenadas de tela.
     private func shapeRect() -> CGRect {
-        let s = env.notch.currentSize
+        let s = vm.currentSize
         return CGRect(x: notchRect.midX - s.width / 2,
                       y: notchRect.maxY - s.height,
                       width: s.width,
@@ -80,7 +99,7 @@ final class NotchWindowController {
     }
 
     private func interactiveRect() -> CGRect {
-        let margin: CGFloat = env.notch.state == .open ? 10 : 6
+        let margin: CGFloat = vm.state == .open ? 10 : 6
         return shapeRect().insetBy(dx: -margin, dy: -margin)
     }
 
@@ -113,10 +132,12 @@ final class NotchWindowController {
 
     private func handle(_ type: NSEvent.EventType, global: Bool) {
         let p = NSEvent.mouseLocation
-        let vm = env.notch
         let inside = interactiveRect().contains(p)
 
-        env.mascot.follow(p, from: CGPoint(x: notchRect.midX, y: notchRect.minY))
+        // Os olhinhos seguem o mouse a partir da ilha do monitor em que ele está.
+        if screen.frame.contains(p) {
+            env.mascot.follow(p, from: CGPoint(x: notchRect.midX, y: notchRect.minY))
+        }
 
         switch type {
         case .leftMouseDown:
@@ -177,9 +198,9 @@ final class NotchWindowController {
             try? await Task.sleep(nanoseconds: 140_000_000)
             guard let self, !Task.isCancelled else { return }
             self.openTask = nil
-            if self.env.notch.state == .closed,
+            if self.vm.state == .closed,
                self.interactiveRect().contains(NSEvent.mouseLocation) {
-                self.env.notch.open()
+                self.vm.open()
                 self.panel.ignoresMouseEvents = false
             }
         }
@@ -196,7 +217,7 @@ final class NotchWindowController {
             try? await Task.sleep(nanoseconds: 280_000_000)
             guard let self, !Task.isCancelled else { return }
             self.closeTask = nil
-            let vm = self.env.notch
+            let vm = self.vm
             if vm.state == .open,
                !self.interactiveRect().contains(NSEvent.mouseLocation),
                !vm.isPinned, !vm.holdOpen, !vm.isDropTargeted, !self.menuTracking {

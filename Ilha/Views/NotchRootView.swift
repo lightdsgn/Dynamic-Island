@@ -9,7 +9,7 @@ struct NotchRootView: View {
         let size = vm.currentSize
         let isOpen = vm.state == .open
         let top: CGFloat = isOpen ? NotchViewModel.openEar : NotchViewModel.closedEar
-        let bottom: CGFloat = isOpen ? 36 : 11
+        let bottom: CGFloat = isOpen ? 36 : (vm.hasPhysicalNotch ? 11 : vm.notchSize.height / 2)
         let shape = NotchShape(topRadius: top, bottomRadius: bottom)
         let glow = (isOpen && music.track?.isPlaying == true) ? music.accent : Color.clear
 

@@ -4,7 +4,8 @@ import Combine
 /// Junta todos os serviços e liga uns aos outros.
 @MainActor
 final class AppEnvironment: ObservableObject {
-    let notch: NotchViewModel
+    /// Uma ilha por monitor.
+    private(set) var notches: [NotchViewModel] = []
     let music: MusicService
     let hud: SystemHUDService
     let shelf: ShelfStore
@@ -18,13 +19,14 @@ final class AppEnvironment: ObservableObject {
     var openSettings: () -> Void = {}
 
     private var cancellables = Set<AnyCancellable>()
+    fileprivate var notchCancellables = Set<AnyCancellable>()
     private var lastPlaying = false
     private var lastTimerActive = false
     private var lastLowBattery = false
+    private var currentLive = false
 
     init() {
         Prefs.registerDefaults()
-        notch = NotchViewModel()
         music = MusicService()
         hud = SystemHUDService()
         shelf = ShelfStore()
@@ -38,7 +40,7 @@ final class AppEnvironment: ObservableObject {
 
     func start() {
         hud.onEvent = { [weak self] event in
-            self?.notch.presentHUD(event)
+            self?.presentHUD(event)
             if case .battery(_, _, let low) = event, low {
                 self?.mascot.flash(.alert, seconds: 3)
             }
@@ -47,7 +49,7 @@ final class AppEnvironment: ObservableObject {
         timer.onFinish = { [weak self] phase in
             guard let self else { return }
             let text = phase == .focus ? "Foco concluído!" : "Fim do timer"
-            self.notch.presentHUD(.message(icon: "bell.fill", text: text, tint: .orange), duration: 3.5)
+            self.presentHUD(.message(icon: "bell.fill", text: text, tint: .orange), duration: 3.5)
             self.mascot.flash(.celebrating, seconds: 4)
         }
 
@@ -56,13 +58,13 @@ final class AppEnvironment: ObservableObject {
             switch event {
             case .added(let count):
                 self.mascot.flash(.surprised, seconds: 1.6)
-                self.notch.presentHUD(.message(icon: "tray.and.arrow.down.fill",
+                self.presentHUD(.message(icon: "tray.and.arrow.down.fill",
                                                text: count == 1 ? "1 arquivo" : "\(count) arquivos",
                                                tint: .teal))
             case .converted(let count, let failures):
                 self.mascot.flash(failures == 0 ? .celebrating : .alert, seconds: 2.5)
                 let text = failures == 0 ? "\(count) convertido(s)" : "\(failures) falhou"
-                self.notch.presentHUD(.message(icon: failures == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+                self.presentHUD(.message(icon: failures == 0 ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
                                                text: text,
                                                tint: failures == 0 ? .green : .orange), duration: 2.4)
             }
@@ -86,15 +88,8 @@ final class AppEnvironment: ObservableObject {
             }
             .store(in: &cancellables)
 
-        notch.$state
-            .removeDuplicates()
-            .sink { [weak self] state in
-                if state == .open { self?.mascot.flash(.happy, seconds: 1.2) }
-            }
-            .store(in: &cancellables)
-
         updater.onUpdateFound = { [weak self] release in
-            self?.notch.presentHUD(.message(icon: "arrow.down.circle.fill",
+            self?.presentHUD(.message(icon: "arrow.down.circle.fill",
                                             text: "Nova versão \(release.version)",
                                             tint: .blue), duration: 4)
         }
@@ -116,18 +111,57 @@ final class AppEnvironment: ObservableObject {
 
         let mascotClosed = Prefs.bool(Prefs.showMascot) && Prefs.bool(Prefs.mascotInClosed)
         let live = playing || timerActive || mascotClosed
-        if notch.liveActivity != live { notch.liveActivity = live }
+        currentLive = live
+        for notch in notches where notch.liveActivity != live { notch.liveActivity = live }
 
         mascot.update(playing: playing, focusing: timerActive, lowBattery: lowBattery)
     }
 }
 
+extension AppEnvironment {
+    // MARK: - Ilhas (uma por monitor)
+
+    func makeNotch() -> NotchViewModel {
+        let notch = NotchViewModel()
+        notch.liveActivity = currentLive
+        notch.$state
+            .removeDuplicates()
+            .dropFirst()
+            .sink { [weak self] state in
+                if state == .open { self?.mascot.flash(.happy, seconds: 1.2) }
+            }
+            .store(in: &notchCancellables)
+        notches.append(notch)
+        return notch
+    }
+
+    func removeNotch(_ notch: NotchViewModel) {
+        notch.close(force: true)
+        notches.removeAll { $0 === notch }
+    }
+
+    /// Mostra o aviso em todas as telas.
+    func presentHUD(_ event: HUDEvent, duration: Double = 1.8) {
+        for notch in notches { notch.presentHUD(event, duration: duration) }
+    }
+
+    /// A ilha do monitor onde está o mouse.
+    var activeNotch: NotchViewModel? {
+        let mouse = NSEvent.mouseLocation
+        return notches.first(where: { $0.screenFrame.contains(mouse) }) ?? notches.first
+    }
+
+    func closeAll() {
+        for notch in notches { notch.close(force: true) }
+    }
+}
+
 extension View {
     /// Injeta todos os serviços como EnvironmentObject.
-    func injectEnvironment(_ env: AppEnvironment) -> some View {
+    func injectEnvironment(_ env: AppEnvironment, notch: NotchViewModel? = nil) -> some View {
         self
             .environmentObject(env)
-            .environmentObject(env.notch)
+            .environmentObject(notch ?? env.notches.first ?? NotchViewModel())
             .environmentObject(env.music)
             .environmentObject(env.hud)
             .environmentObject(env.shelf)

@@ -50,6 +50,10 @@ final class NotchViewModel: ObservableObject {
 
     /// Aberto pelo menu: só fecha com clique fora.
     var holdOpen = false
+    /// Tela onde esta ilha vive (cada monitor tem a sua).
+    var screenFrame: CGRect = .zero
+    /// false em monitores sem notch: a ilha vira uma pílula no topo.
+    @Published var hasPhysicalNotch = true
 
     static let openSize = CGSize(width: 600, height: 224)
     static let liveWing: CGFloat = 48

@@ -3,6 +3,8 @@ import Foundation
 /// Chaves de preferências (UserDefaults / @AppStorage).
 enum Prefs {
     static let openOnHover = "openOnHover"
+    static let allScreens = "allScreens"
+    static let rebuildNotification = Notification.Name("IlhaRebuildNotches")
     static let showMascot = "showMascot"
     static let mascotInClosed = "mascotInClosed"
 
@@ -36,6 +38,7 @@ enum Prefs {
     static func registerDefaults() {
         UserDefaults.standard.register(defaults: [
             openOnHover: true,
+            allScreens: true,
             showMascot: true,
             mascotInClosed: true,
             hudVolume: true,

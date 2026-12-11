@@ -11,7 +11,7 @@ extension NSScreen {
             return CGRect(x: frame.midX - width / 2, y: frame.maxY - height, width: width, height: height)
         }
         let menuBar = max(frame.maxY - visibleFrame.maxY, 24)
-        let width: CGFloat = 200
+        let width: CGFloat = 170
         return CGRect(x: frame.midX - width / 2, y: frame.maxY - menuBar, width: width, height: menuBar)
     }
 
