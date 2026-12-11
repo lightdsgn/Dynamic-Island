@@ -12,10 +12,10 @@ struct ShelfView: View {
     private var format: ImageFormat { ImageFormat(rawValue: quickFormat) ?? .png }
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             shelfArea
-            convertZone
-                .frame(width: 150)
+            convertTile
+                .frame(width: 132)
         }
         .onChange(of: shelfTargeted || convertTargeted) { _, targeted in
             vm.isDropTargeted = targeted
@@ -25,19 +25,15 @@ struct ShelfView: View {
     // MARK: - Prateleira
 
     private var shelfArea: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text("Shelf")
-                    .font(.system(size: 13, weight: .bold))
-                if !shelf.items.isEmpty {
-                    Text(shelf.selection.isEmpty ? "\(shelf.items.count) itens" : "\(shelf.selection.count) selecionado(s)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                SectionLabel(text: shelf.selection.isEmpty
+                             ? (shelf.items.isEmpty ? "Shelf" : "Shelf · \(shelf.items.count)")
+                             : "\(shelf.selection.count) selecionado(s)")
                 if let message = shelf.statusMessage {
                     Text(message)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.green)
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Color.green)
                         .transition(.opacity)
                 }
                 Spacer(minLength: 0)
@@ -50,78 +46,77 @@ struct ShelfView: View {
                         }
                     } label: {
                         Image(systemName: "arrow.triangle.2.circlepath")
-                            .font(.system(size: 11, weight: .semibold))
                     }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
+                    .foregroundStyle(Theme.secondary)
                     .help("Converter imagens")
 
-                    IconButton(systemName: "paperplane.fill", size: 11, help: "Enviar por AirDrop") {
-                        shelf.airDrop(shelf.targetItems)
-                    }
-                    IconButton(systemName: "doc.on.doc", size: 11, help: "Copiar arquivos") {
-                        shelf.copyToPasteboard(shelf.targetItems)
-                    }
-                    IconButton(systemName: "trash", size: 11, help: "Limpar a shelf") {
-                        shelf.clear()
-                    }
+                    SmallAction(systemName: "paperplane.fill", help: "AirDrop") { shelf.airDrop(shelf.targetItems) }
+                    SmallAction(systemName: "doc.on.doc", help: "Copiar") { shelf.copyToPasteboard(shelf.targetItems) }
+                    SmallAction(systemName: "trash", help: "Limpar") { shelf.clear() }
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: shelf.statusMessage)
+            .font(.system(size: 11, weight: .semibold))
+            .animation(Theme.quick, value: shelf.statusMessage)
 
             if shelf.items.isEmpty {
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Image(systemName: "tray.and.arrow.down")
-                        .font(.system(size: 26))
-                        .foregroundStyle(.white.opacity(0.4))
-                    Text("Arraste arquivos até o notch para guardar aqui")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.55))
-                    Text("Depois é só arrastar de volta para onde quiser")
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white.opacity(0.35))
+                        .font(.system(size: 22, weight: .regular))
+                        .foregroundStyle(Theme.tertiary)
+                    Text("Arraste arquivos até o notch")
+                        .font(Theme.Typo.headline)
+                    Text("Eles ficam guardados aqui até você precisar.")
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Theme.tertiary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         ForEach(shelf.items) { item in
                             ShelfItemView(item: item, selected: shelf.selection.contains(item.id))
                         }
                     }
-                    .padding(.vertical, 2)
                 }
                 .frame(maxHeight: .infinity)
             }
         }
-        .padding(10)
+        .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DropZoneBorder(active: shelfTargeted, tint: .teal))
+        .background(DropSurface(active: shelfTargeted, tint: Color(red: 0.35, green: 0.8, blue: 1)))
         .onDrop(of: ShelfStore.dropTypes, isTargeted: $shelfTargeted) { providers in
             shelf.handleDrop(providers, convertTo: nil)
             return true
         }
     }
 
-    // MARK: - Conversor rápido
+    // MARK: - Conversor
 
-    private var convertZone: some View {
-        VStack(spacing: 8) {
-            if shelf.isConverting {
-                ProgressView()
-                    .controlSize(.small)
-                Text("Convertendo…")
-                    .font(.system(size: 11, weight: .medium))
-            } else {
-                Image(systemName: "photo.on.rectangle.angled")
-                    .font(.system(size: 24))
-                    .foregroundStyle(convertTargeted ? Color.pink : Color.white.opacity(0.6))
-                    .symbolEffect(.bounce, value: convertTargeted)
-                Text("Solte imagens aqui para converter")
-                    .font(.system(size: 10, weight: .medium))
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.white.opacity(0.7))
+    private var convertTile: some View {
+        VStack(spacing: 10) {
+            ZStack {
+                Circle()
+                    .fill(convertTargeted ? Color.pink.opacity(0.25) : Theme.fill)
+                    .frame(width: 42, height: 42)
+                if shelf.isConverting {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Image(systemName: "wand.and.sparkles")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(convertTargeted ? Color.pink : Theme.secondary)
+                        .symbolEffect(.bounce, value: convertTargeted)
+                }
+            }
+
+            VStack(spacing: 2) {
+                Text(shelf.isConverting ? "Convertendo…" : "Converter")
+                    .font(Theme.Typo.headline)
+                Text("Solte imagens aqui")
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(Theme.tertiary)
             }
 
             Menu {
@@ -129,22 +124,63 @@ struct ShelfView: View {
                     Button(f.label) { quickFormat = f.rawValue }
                 }
             } label: {
-                Text("→ \(format.label)")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                HStack(spacing: 3) {
+                    Text("para \(format.label)")
+                    Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .font(Theme.Typo.caption)
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .fixedSize()
             .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Capsule().fill(Color.pink.opacity(0.25)))
+            .padding(.vertical, 5)
+            .islandGlass(in: Capsule(), tint: Color.pink.opacity(0.35))
         }
-        .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(DropZoneBorder(active: convertTargeted, tint: .pink))
+        .background(DropSurface(active: convertTargeted, tint: .pink))
         .onDrop(of: ShelfStore.dropTypes, isTargeted: $convertTargeted) { providers in
             shelf.handleDrop(providers, convertTo: format)
             return true
         }
+    }
+}
+
+/// Superfície discreta; só mostra a borda quando algo está sendo arrastado por cima.
+struct DropSurface: View {
+    var active: Bool
+    var tint: Color
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Theme.radiusLarge, style: .continuous)
+            .fill(active ? tint.opacity(0.12) : Theme.fill.opacity(0.6))
+            .overlay(
+                RoundedRectangle(cornerRadius: Theme.radiusLarge, style: .continuous)
+                    .strokeBorder(active ? tint.opacity(0.9) : Color.clear,
+                                  style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            )
+            .animation(Theme.quick, value: active)
+    }
+}
+
+private struct SmallAction: View {
+    let systemName: String
+    let help: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(hovering ? Theme.primary : Theme.secondary)
+                .frame(width: 24, height: 24)
+                .background(Circle().fill(hovering ? Theme.fill : .clear))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .onHover { hovering = $0 }
+        .help(help)
     }
 }
 
@@ -155,63 +191,61 @@ struct ShelfItemView: View {
     @State private var hovering = false
 
     var body: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ZStack(alignment: .topTrailing) {
                 Group {
                     if let thumb = item.thumbnail {
                         Image(nsImage: thumb)
                             .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .aspectRatio(contentMode: .fill)
+                            .frame(width: 50, height: 50)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5)
+                            )
                     } else {
                         Image(nsImage: item.icon)
                             .resizable()
                             .aspectRatio(contentMode: .fit)
+                            .frame(width: 50, height: 50)
                     }
                 }
-                .frame(width: 54, height: 54)
-                .overlay(alignment: .bottomLeading) {
-                    if item.isImage {
-                        Text(item.fileExtension)
-                            .font(.system(size: 8, weight: .heavy))
-                            .padding(.horizontal, 4)
-                            .padding(.vertical, 1)
-                            .background(Capsule().fill(Color.black.opacity(0.7)))
-                            .offset(x: -2, y: 2)
-                    }
-                }
+                .shadow(color: .black.opacity(0.4), radius: 4, y: 2)
 
                 if hovering {
                     Button {
                         shelf.remove(item)
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 13))
-                            .symbolRenderingMode(.palette)
-                            .foregroundStyle(.white, Color.black.opacity(0.8))
+                        Image(systemName: "xmark")
+                            .font(.system(size: 7, weight: .black))
+                            .foregroundStyle(Color.black)
+                            .frame(width: 15, height: 15)
+                            .background(Circle().fill(Color.white))
                     }
-                    .buttonStyle(.plain)
-                    .offset(x: 6, y: -6)
+                    .buttonStyle(PressableStyle())
+                    .offset(x: 5, y: -5)
+                    .transition(.scale.combined(with: .opacity))
                 }
             }
 
             Text(item.name)
-                .font(.system(size: 9, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-                .frame(width: 70)
-                .foregroundStyle(.white.opacity(0.85))
+                .truncationMode(.middle)
+                .frame(width: 68, height: 26, alignment: .top)
+                .foregroundStyle(selected ? Theme.primary : Theme.secondary)
         }
-        .padding(6)
+        .padding(.vertical, 6)
+        .padding(.horizontal, 4)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(selected ? Color.teal.opacity(0.3) : Color.white.opacity(hovering ? 0.08 : 0))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(selected ? Color.teal : Color.clear, lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: Theme.radiusSmall, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.35) : (hovering ? Theme.fill : .clear))
         )
         .contentShape(Rectangle())
+        .animation(Theme.quick, value: hovering)
+        .animation(Theme.quick, value: selected)
         .onHover { hovering = $0 }
         .onTapGesture(count: 2) { shelf.open(item) }
         .onTapGesture { shelf.toggleSelection(item) }

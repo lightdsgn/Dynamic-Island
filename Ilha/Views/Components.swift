@@ -218,30 +218,46 @@ private struct FallbackGlass<S: Shape>: ViewModifier {
     }
 }
 
-// MARK: - Transição estilo Dynamic Island (desfoque + escala)
+// MARK: - Transições estilo Dynamic Island
 
 private struct IslandBlur: ViewModifier {
     let active: Bool
+    var blur: CGFloat = 8
+    var scale: CGFloat = 0.94
 
     func body(content: Content) -> some View {
         content
-            .blur(radius: active ? 12 : 0)
+            .blur(radius: active ? blur : 0)
             .opacity(active ? 0 : 1)
-            .scaleEffect(active ? 0.88 : 1, anchor: .top)
+            .scaleEffect(active ? scale : 1, anchor: .top)
     }
 }
 
 extension AnyTransition {
+    /// Conteúdo da ilha aberta: entra depois que a forma começa a crescer; sai bem rápido.
     static var island: AnyTransition {
         .asymmetric(
             insertion: .modifier(active: IslandBlur(active: true), identity: IslandBlur(active: false))
-                .animation(.spring(response: 0.42, dampingFraction: 0.86).delay(0.07)),
-            removal: .modifier(active: IslandBlur(active: true), identity: IslandBlur(active: false))
-                .animation(.easeIn(duration: 0.14))
+                .animation(.spring(response: 0.42, dampingFraction: 0.9).delay(0.1)),
+            removal: .modifier(active: IslandBlur(active: true, blur: 4, scale: 0.97),
+                               identity: IslandBlur(active: false, blur: 4, scale: 0.97))
+                .animation(.easeOut(duration: 0.1))
         )
     }
 
+    /// Asas do notch fechado: aparecem quando a forma já quase fechou.
     static var wing: AnyTransition {
-        .modifier(active: IslandBlur(active: true), identity: IslandBlur(active: false))
+        .asymmetric(
+            insertion: .modifier(active: IslandBlur(active: true, blur: 4, scale: 0.9),
+                                 identity: IslandBlur(active: false, blur: 4, scale: 0.9))
+                .animation(.easeOut(duration: 0.22).delay(0.16)),
+            removal: .opacity.animation(.easeOut(duration: 0.08))
+        )
+    }
+
+    /// Troca de aba.
+    static var tab: AnyTransition {
+        .modifier(active: IslandBlur(active: true, blur: 6, scale: 0.98),
+                  identity: IslandBlur(active: false, blur: 6, scale: 0.98))
     }
 }

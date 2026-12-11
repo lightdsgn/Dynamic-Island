@@ -36,6 +36,7 @@
 		4D55F9EEF7473696B1ED52C9 /* OpenNotchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7B75C6D65C42A7450A828F2 /* OpenNotchView.swift */; };
 		0D7A06D17D1D5E65E712F178 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6F0E859BD63AA799627BD8 /* SettingsView.swift */; };
 		9D59B7F5A112B51EBA8A5398 /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCFB86046C33C72CF04C9283 /* ShelfView.swift */; };
+		F7CE9283A5594A5EDB64DD78 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AA986703D0F01EA5E37FFBF /* Theme.swift */; };
 		BB5193AFC734D373C67D7813 /* TimerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBE16AB505885E751993D3F /* TimerView.swift */; };
 /* End PBXBuildFile section */
 
@@ -70,6 +71,7 @@
 		F7B75C6D65C42A7450A828F2 /* OpenNotchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "OpenNotchView.swift"; sourceTree = "<group>"; };
 		6B6F0E859BD63AA799627BD8 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SettingsView.swift"; sourceTree = "<group>"; };
 		CCFB86046C33C72CF04C9283 /* ShelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ShelfView.swift"; sourceTree = "<group>"; };
+		2AA986703D0F01EA5E37FFBF /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Theme.swift"; sourceTree = "<group>"; };
 		1DBE16AB505885E751993D3F /* TimerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TimerView.swift"; sourceTree = "<group>"; };
 		F2A37A33F5493F20F8BDE8A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -174,6 +176,7 @@
 				F7B75C6D65C42A7450A828F2 /* OpenNotchView.swift */,
 				6B6F0E859BD63AA799627BD8 /* SettingsView.swift */,
 				CCFB86046C33C72CF04C9283 /* ShelfView.swift */,
+				2AA986703D0F01EA5E37FFBF /* Theme.swift */,
 				1DBE16AB505885E751993D3F /* TimerView.swift */,
 			);
 			path = Views;
@@ -277,6 +280,7 @@
 				4D55F9EEF7473696B1ED52C9 /* OpenNotchView.swift in Sources */,
 				0D7A06D17D1D5E65E712F178 /* SettingsView.swift in Sources */,
 				9D59B7F5A112B51EBA8A5398 /* ShelfView.swift in Sources */,
+				F7CE9283A5594A5EDB64DD78 /* Theme.swift in Sources */,
 				BB5193AFC734D373C67D7813 /* TimerView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -12,67 +12,103 @@ struct OpenNotchView: View {
 
             ZStack {
                 switch vm.tab {
-                case .home: HomeView().transition(.wing)
-                case .shelf: ShelfView().transition(.wing)
-                case .clipboard: ClipboardView().transition(.wing)
-                case .timer: TimerView().transition(.wing)
+                case .home: HomeView().transition(.tab)
+                case .shelf: ShelfView().transition(.tab)
+                case .clipboard: ClipboardView().transition(.tab)
+                case .timer: TimerView().transition(.tab)
                 }
             }
+            .animation(Theme.quick, value: vm.tab)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 18)
+            .padding(.horizontal, Theme.padding)
+            .padding(.top, 10)
+            .padding(.bottom, Theme.padding)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Theme.primary)
     }
 
     private var header: some View {
         HStack(spacing: 0) {
-            // Abas numa cápsula de vidro.
-            HStack(spacing: 0) {
+            HStack(spacing: 2) {
                 ForEach(NotchTab.allCases) { tab in
-                    Button {
-                        withAnimation(.spring(response: 0.34, dampingFraction: 0.8)) { vm.tab = tab }
-                    } label: {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 30, height: 22)
-                            .foregroundStyle(vm.tab == tab ? Color.white : Color.white.opacity(0.5))
-                            .background {
-                                if vm.tab == tab {
-                                    Capsule()
-                                        .fill(Color.white.opacity(0.18))
-                                        .matchedGeometryEffect(id: "tab", in: tabNamespace)
-                                }
-                            }
-                            .contentShape(Capsule())
+                    TabIcon(tab: tab, selected: vm.tab == tab, namespace: tabNamespace) {
+                        vm.tab = tab
                     }
-                    .buttonStyle(.plain)
-                    .help(tab.title)
                 }
             }
-            .padding(2)
+            .padding(3)
             .islandGlass(in: Capsule())
-            .padding(.leading, 14)
+            .padding(.leading, 16)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Color.clear.frame(width: vm.notchSize.width + 8)
 
-            HStack(spacing: 2) {
+            HStack(spacing: 4) {
                 WeatherBadge()
-                IconButton(systemName: vm.isPinned ? "pin.fill" : "pin",
-                           size: 10,
-                           help: vm.isPinned ? "Soltar (fecha ao sair com o mouse)" : "Fixar aberta",
-                           active: vm.isPinned) {
+                HeaderIcon(systemName: vm.isPinned ? "pin.fill" : "pin",
+                           active: vm.isPinned,
+                           help: vm.isPinned ? "Soltar" : "Manter aberta") {
                     vm.isPinned.toggle()
                 }
-                IconButton(systemName: "gearshape.fill", size: 10, help: "Ajustes") {
+                HeaderIcon(systemName: "gearshape.fill", help: "Ajustes") {
                     env.openSettings()
                 }
             }
-            .padding(.trailing, 14)
+            .padding(.trailing, 16)
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
+    }
+}
+
+private struct TabIcon: View {
+    let tab: NotchTab
+    let selected: Bool
+    let namespace: Namespace.ID
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: tab.icon)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(selected ? Theme.primary : (hovering ? Theme.secondary : Theme.tertiary))
+                .frame(width: 30, height: 22)
+                .background {
+                    if selected {
+                        Capsule()
+                            .fill(Theme.fillStrong)
+                            .matchedGeometryEffect(id: "selectedTab", in: namespace)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PressableStyle())
+        .animation(Theme.quick, value: selected)
+        .onHover { hovering = $0 }
+        .help(tab.title)
+    }
+}
+
+private struct HeaderIcon: View {
+    let systemName: String
+    var active: Bool = false
+    var help: String = ""
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(active || hovering ? Theme.primary : Theme.tertiary)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(active ? Theme.fillStrong : (hovering ? Theme.fill : .clear)))
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableStyle())
+        .animation(Theme.quick, value: hovering)
+        .onHover { hovering = $0 }
+        .help(help)
     }
 }
 
@@ -82,12 +118,13 @@ struct WeatherBadge: View {
 
     var body: some View {
         if enabled, let now = weather.current {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Image(systemName: WeatherService.symbol(for: now.code, isDay: now.isDay))
                     .symbolRenderingMode(.multicolor)
                     .font(.system(size: 11))
                 Text("\(Int(now.temperature.rounded()))°")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .font(Theme.Typo.headline)
+                    .monospacedDigit()
             }
             .help("\(now.city) · \(WeatherService.describe(now.code))")
             .padding(.trailing, 6)

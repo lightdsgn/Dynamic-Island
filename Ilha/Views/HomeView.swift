@@ -4,84 +4,79 @@ struct HomeView: View {
     @AppStorage(Prefs.calendarEnabled) private var calendarEnabled = true
 
     var body: some View {
-        HStack(spacing: 16) {
-            MusicCard()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            Rectangle()
-                .fill(Color.white.opacity(0.08))
-                .frame(width: 1)
-                .padding(.vertical, 6)
+        HStack(alignment: .top, spacing: 22) {
+            NowPlayingView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
             UpNextColumn(showEvents: calendarEnabled)
-                .frame(width: 150)
+                .frame(width: 128)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
     }
 }
 
-// MARK: - Música
+// MARK: - Tocando agora (inspirado na Live Activity de música do iPhone)
 
-struct MusicCard: View {
+struct NowPlayingView: View {
     @EnvironmentObject private var music: MusicService
     @AppStorage(Prefs.showMascot) private var showMascot = true
 
     var body: some View {
         if let track = music.track {
-            HStack(spacing: 14) {
-                Artwork(image: music.artwork, size: 88, radius: 18)
-                    .shadow(color: music.accent.opacity(0.5), radius: 16, x: 0, y: 6)
-                    .onTapGesture { music.openPlayer(track.source) }
-                    .help("Abrir \(track.source.displayName)")
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    Artwork(image: music.artwork, size: 56, radius: 12)
+                        .onTapGesture { music.openPlayer(track.source) }
+                        .help("Abrir \(track.source.displayName)")
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(track.title)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(Theme.Typo.title)
                             .lineLimit(1)
-                        Spacer(minLength: 0)
-                        AudioBars(color: music.accent, isPlaying: track.isPlaying, height: 12)
-                    }
-                    Text(track.artist)
-                        .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(0.55))
-                        .lineLimit(1)
-
-                    Spacer(minLength: 6)
-
-                    PlaybackProgress(track: track, accent: music.accent) { seconds in
-                        music.seek(to: seconds)
+                        Text(track.artist)
+                            .font(Theme.Typo.body)
+                            .foregroundStyle(Theme.secondary)
+                            .lineLimit(1)
                     }
 
-                    HStack(spacing: 6) {
-                        Spacer(minLength: 0)
-                        IconButton(systemName: "backward.fill", size: 13, help: "Anterior") { music.previous() }
-                        IconButton(systemName: track.isPlaying ? "pause.fill" : "play.fill", size: 19,
-                                   help: track.isPlaying ? "Pausar" : "Tocar") { music.playPause() }
-                            .contentTransition(.symbolEffect(.replace))
-                        IconButton(systemName: "forward.fill", size: 13, help: "Próxima") { music.next() }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 1)
-                    .islandGlass(in: Capsule(), interactive: true)
-                    .padding(.top, 2)
+                    Spacer(minLength: 8)
+
+                    AudioBars(color: music.accent, isPlaying: track.isPlaying, height: 16)
+                        .frame(width: 22)
                 }
+
+                Spacer(minLength: 10)
+
+                PlaybackProgress(track: track) { seconds in
+                    music.seek(to: seconds)
+                }
+
+                Spacer(minLength: 6)
+
+                HStack(spacing: 30) {
+                    ControlButton(systemName: "backward.fill", size: 17, help: "Anterior") { music.previous() }
+                    ControlButton(systemName: track.isPlaying ? "pause.fill" : "play.fill", size: 24,
+                                  help: track.isPlaying ? "Pausar" : "Tocar") { music.playPause() }
+                    ControlButton(systemName: "forward.fill", size: 17, help: "Próxima") { music.next() }
+                }
+                .frame(maxWidth: .infinity)
             }
         } else {
-            HStack(spacing: 16) {
+            HStack(spacing: 18) {
                 if showMascot {
-                    MascotView(size: 40)
+                    MascotView(size: 36)
                 }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Nada tocando agora")
-                        .font(.system(size: 14, weight: .semibold))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Nada tocando")
+                        .font(Theme.Typo.title)
                     Text("Abra um player e a música aparece aqui.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(.white.opacity(0.5))
-                    HStack(spacing: 6) {
+                        .font(Theme.Typo.body)
+                        .foregroundStyle(Theme.secondary)
+                    HStack(spacing: 8) {
                         GlassPill(title: "Spotify", icon: "play.fill") { music.openPlayer(.spotify) }
                         GlassPill(title: "Música", icon: "play.fill") { music.openPlayer(.appleMusic) }
                     }
+                    .padding(.top, 8)
                 }
                 Spacer(minLength: 0)
             }
@@ -96,27 +91,29 @@ struct GlassPill: View {
     var icon: String? = nil
     var tint: Color? = nil
     let action: () -> Void
+    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
                 if let icon { Image(systemName: icon).font(.system(size: 9, weight: .bold)) }
-                Text(title).font(.system(size: 11, weight: .semibold))
+                Text(title).font(Theme.Typo.caption)
             }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(.white)
+        .buttonStyle(PressableStyle())
+        .foregroundStyle(Theme.primary)
         .islandGlass(in: Capsule(), tint: tint, interactive: true)
+        .brightness(hovering ? 0.06 : 0)
+        .onHover { hovering = $0 }
     }
 }
 
-/// Barra de progresso com tempo correndo e clique/arraste para avançar.
+/// Barra de progresso no estilo Apple: branca, fina, engrossa no hover.
 struct PlaybackProgress: View {
     let track: NowPlaying
-    let accent: Color
     let onSeek: (Double) -> Void
 
     @State private var dragValue: Double?
@@ -127,89 +124,83 @@ struct PlaybackProgress: View {
             let elapsed = track.isPlaying ? context.date.timeIntervalSince(track.fetchedAt) : 0
             let position = min(track.duration, track.position + elapsed)
             let fraction = dragValue ?? (track.duration > 0 ? position / track.duration : 0)
+            let active = hovering || dragValue != nil
 
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text(formatClock(fraction * track.duration))
-                    .frame(width: 32, alignment: .leading)
+                    .frame(width: 34, alignment: .leading)
+
                 GeometryReader { geo in
-                    ProgressBar(value: fraction, color: accent, height: hovering || dragValue != nil ? 6 : 4)
-                        .frame(maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                        .gesture(
-                            DragGesture(minimumDistance: 0)
-                                .onChanged { value in
-                                    dragValue = max(0, min(1, value.location.x / max(geo.size.width, 1)))
-                                }
-                                .onEnded { value in
-                                    let f = max(0, min(1, value.location.x / max(geo.size.width, 1)))
-                                    dragValue = nil
-                                    onSeek(f * track.duration)
-                                }
-                        )
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.white.opacity(0.18))
+                        Capsule()
+                            .fill(Color.white.opacity(active ? 1 : 0.85))
+                            .frame(width: max(0, min(1, fraction)) * geo.size.width)
+                    }
+                    .frame(height: active ? 7 : 4)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                dragValue = max(0, min(1, value.location.x / max(geo.size.width, 1)))
+                            }
+                            .onEnded { value in
+                                let f = max(0, min(1, value.location.x / max(geo.size.width, 1)))
+                                dragValue = nil
+                                onSeek(f * track.duration)
+                            }
+                    )
                 }
-                .frame(height: 12)
-                .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hovering = inside } }
+                .frame(height: 14)
+                .onHover { inside in withAnimation(Theme.quick) { hovering = inside } }
+
                 Text("-" + formatClock(max(0, track.duration - fraction * track.duration)))
-                    .frame(width: 36, alignment: .trailing)
+                    .frame(width: 38, alignment: .trailing)
             }
-            .font(.system(size: 9, weight: .medium, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(.white.opacity(0.45))
+            .font(Theme.Typo.numeric)
+            .foregroundStyle(Theme.tertiary)
         }
     }
 }
 
-// MARK: - Hora, próximos eventos e clima
+// MARK: - Hora, agenda e clima
 
 struct UpNextColumn: View {
     let showEvents: Bool
     @EnvironmentObject private var calendar: CalendarService
-    @EnvironmentObject private var weather: WeatherService
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(context.date.formatted(.dateTime.weekday(.wide).locale(ptBR)).capitalized)
+                        .font(Theme.Typo.caption)
+                        .foregroundStyle(Color(red: 1, green: 0.38, blue: 0.35))
                     Text(context.date.formatted(.dateTime.hour().minute().locale(ptBR)))
-                        .font(.system(size: 26, weight: .semibold, design: .rounded))
+                        .font(Theme.Typo.display)
                         .monospacedDigit()
-                    HStack(spacing: 4) {
-                        Text(context.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(ptBR)).capitalized)
-                        if let now = weather.current {
-                            Text("·")
-                            Image(systemName: WeatherService.symbol(for: now.code, isDay: now.isDay))
-                                .symbolRenderingMode(.multicolor)
-                            Text("\(Int(now.low.rounded()))°/\(Int(now.high.rounded()))°")
-                                .monospacedDigit()
-                        }
-                    }
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.5))
-                    .lineLimit(1)
                 }
             }
+
+            Spacer(minLength: 10)
 
             if showEvents {
                 switch calendar.access {
                 case .granted:
-                    if calendar.events.isEmpty {
-                        Text("Agenda livre ✨")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.5))
+                    if let next = calendar.events.first {
+                        EventRow(event: next)
                     } else {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(calendar.events.prefix(2)) { event in
-                                EventRow(event: event)
-                            }
-                        }
+                        Text("Nada na agenda")
+                            .font(Theme.Typo.caption)
+                            .foregroundStyle(Theme.tertiary)
                     }
                 case .denied:
-                    GlassPill(title: "Permitir calendário", icon: "lock.open.fill") { calendar.openPrivacySettings() }
+                    GlassPill(title: "Permitir agenda", icon: "lock.open.fill") { calendar.openPrivacySettings() }
                 case .unknown:
-                    GlassPill(title: "Conectar calendário", icon: "calendar") { calendar.requestAccess() }
+                    GlassPill(title: "Conectar agenda", icon: "calendar") { calendar.requestAccess() }
                 }
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -218,20 +209,22 @@ struct EventRow: View {
     let event: CalendarEvent
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(alignment: .top, spacing: 8) {
             Capsule()
                 .fill(event.color)
-                .frame(width: 3, height: 24)
-            VStack(alignment: .leading, spacing: 1) {
+                .frame(width: 3)
+                .frame(maxHeight: 30)
+            VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(Theme.Typo.headline)
                     .lineLimit(1)
                 Text(timeText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(event.isNow ? Color.green : Color.white.opacity(0.5))
+                    .font(Theme.Typo.caption)
+                    .foregroundStyle(event.isNow ? Color.green : Theme.secondary)
                     .lineLimit(1)
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var timeText: String {
